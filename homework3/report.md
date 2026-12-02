@@ -277,15 +277,6 @@ AddTerm 會建立整理後的串列，因此每次加入可能走訪並複製原
 
 ## 測試與驗證
 
-### 編譯方式
-
-在 homework3 資料夾下：
-
-```shell
-g++ -std=c++11 -Wall -Wextra -pedantic src/main.cpp -o homework3
-```
-
-本次實際使用 Visual Studio 2022 MSVC，參數為 `/EHsc /O2 /W4 /std:c++14 /utf-8`，編譯通過。
 
 ### 測試一
 
