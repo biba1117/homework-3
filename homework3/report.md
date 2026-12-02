@@ -15,7 +15,7 @@
 5. AddTerm 合併相同指數，係數抵銷時不保留該項。
 6. 加減法逐項加入結果，乘法將各項配對，係數相乘、指數相加。
 7. 複製建構子與指定運算子複製所有節點，讓物件各自擁有自己的串列。
-8. 解構時釋放所有節點及表頭。本版未實作 Available Lists 加分項，使用 delete 釋放節點。
+8. AvailableList 儲存回收節點，新增項目時先取回來使用。清空與解構時把資料節點交回可用串列，程式結束時釋放回收的節點；表頭由各串列自行刪除。
 
 輸入與輸出皆使用「項數 係數 指數 …」。輸入係數不可為 0，指數必須非負且嚴格遞減。零多項式輸入 0。計算使用 int，測試資料須避免係數、指數運算超出 int 範圍。
 
@@ -29,10 +29,12 @@ using namespace std;
 
 template<class T> class Chain;
 template<class T> class ChainIterator;
+template<class T> class AvailableList;
 
 template<class T>
 class ChainNode {
     friend class Chain<T>;
+    friend class AvailableList<T>;
     friend class ChainIterator<T>;
 private:
     T data;
@@ -44,6 +46,7 @@ public:
 template<class T>
 class ChainIterator {
     friend class Chain<T>;
+    friend class AvailableList<T>;
 private:
     ChainNode<T>* current;
 public:
@@ -63,6 +66,39 @@ public:
     bool operator!=(const ChainIterator& b) const { return current != b.current; }
 };
 
+template<class T>
+class AvailableList {
+private:
+    ChainNode<T>* first;
+public:
+    AvailableList() : first(0) {}
+    AvailableList(const AvailableList&) = delete;
+    AvailableList& operator=(const AvailableList&) = delete;
+    ~AvailableList() {
+        while (first != 0) {
+            ChainNode<T>* next = first->link;
+            delete first;
+            first = next;
+        }
+    }
+    static AvailableList& GetList() {
+        static AvailableList available;
+        return available;
+    }
+    ChainNode<T>* GetNode(const T& value) {
+        if (first == 0) return new ChainNode<T>(value);
+        ChainNode<T>* p = first;
+        p->data = value;
+        first = first->link;
+        p->link = 0;
+        return p;
+    }
+    // 把整段節點接到可用串列，之後可再次使用。
+    void GetBack(ChainNode<T>* start, ChainNode<T>* last) {
+        last->link = first;
+        first = start;
+    }
+};
 template<class T>
 class Chain {
 private:
@@ -99,17 +135,13 @@ public:
         b.last = p;
     }
     void Clear() {
-        ChainNode<T>* p = header->link;
-        while (p != header) {
-            ChainNode<T>* next = p->link;
-            delete p;
-            p = next;
-        }
+        if (header->link != header)
+            AvailableList<T>::GetList().GetBack(header->link, last);
         header->link = header;
         last = header;
     }
     void PushBack(const T& value) {
-        ChainNode<T>* p = new ChainNode<T>(value);
+        ChainNode<T>* p = AvailableList<T>::GetList().GetNode(value);
         p->link = header;
         last->link = p;
         last = p;
@@ -214,6 +246,7 @@ public:
     }
 };
 
+
 ```
 
 ### src/main.cpp
@@ -271,9 +304,11 @@ int main() {
 | Evaluate | O(n)，將 pow 視為固定成本 | O(1) |
 | 輸入、輸出 | O(n+1) | 輸入 O(n+1)，輸出 O(1) |
 | 複製、指定 | O(n+1)，指定另含原串列釋放成本 | O(n+1) |
-| 解構 | O(n+1) | O(1) |
+| 清空、解構 | O(1)，將整段資料節點交回可用串列 | O(1)，回收池另保留節點 |
 
 AddTerm 會建立整理後的串列，因此每次加入可能走訪並複製原有的 k 項。乘法除了兩層配對迴圈，還有合併的成本，不能直接當成 O(nm)。
+
+AvailableList 取回單一節點及交回整段節點皆為 O(1)。回收池保留尚未使用的節點，空間與曾經配置的節點數有關，程式結束時以 O(a) 時間釋放池中的 a 個節點。表格的空間不包含這些保留節點。
 
 ## 測試與驗證
 
@@ -311,16 +346,19 @@ B(2) = 1
 | A=x、B=-x，x=2 | 和為 0，差為 2x，積為 -x² | 相同 |
 | 輸入指數沒有遞減 | 顯示輸入錯誤 | 相同 |
 
+另外測試清空後是否重用同一個節點、空串列走訪、複製後修改原物件、自我指定，以及 100 輪建立、運算與回收，均通過。
+
 ### 結論
 
 1. 環狀串列可正確儲存與走訪多項式，表頭作為結束位置。
 2. 範例的加、減、乘與求值結果符合手算，抵銷的項也能移除。
-3. 已完成基本功能，Available Lists 回收節點的加分項尚未實作。
+3. 已加入 AvailableList，清空串列後的節點可重複使用。
 
 ## 心得討論
 
 這次和動態陣列不同，每一項都是獨立節點，需要注意最後一個節點要指回表頭，走訪時也要在表頭停止。
 
-複製物件時不能只複製指標，否則兩個物件會共用節點。這版逐一複製資料，解構時再刪除各自的節點。
+複製物件時不能只複製指標，否則兩個物件會共用節點。這版逐一複製資料，解構時把各自的資料節點交回 AvailableList。
 
-目前合併項目會建立新串列，寫法比較容易理解，但項數多時會多做複製。之後可以改成直接調整節點連結，或加入 Available Lists 重複使用節點。
+目前合併項目會建立新串列，寫法比較容易理解，但項數多時會多做複製。目前已用 AvailableList 重複使用節點，之後也可以改成直接調整節點連結，減少資料複製。
+

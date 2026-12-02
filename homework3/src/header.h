@@ -4,10 +4,12 @@ using namespace std;
 
 template<class T> class Chain;
 template<class T> class ChainIterator;
+template<class T> class AvailableList;
 
 template<class T>
 class ChainNode {
     friend class Chain<T>;
+    friend class AvailableList<T>;
     friend class ChainIterator<T>;
 private:
     T data;
@@ -19,6 +21,7 @@ public:
 template<class T>
 class ChainIterator {
     friend class Chain<T>;
+    friend class AvailableList<T>;
 private:
     ChainNode<T>* current;
 public:
@@ -38,6 +41,39 @@ public:
     bool operator!=(const ChainIterator& b) const { return current != b.current; }
 };
 
+template<class T>
+class AvailableList {
+private:
+    ChainNode<T>* first;
+public:
+    AvailableList() : first(0) {}
+    AvailableList(const AvailableList&) = delete;
+    AvailableList& operator=(const AvailableList&) = delete;
+    ~AvailableList() {
+        while (first != 0) {
+            ChainNode<T>* next = first->link;
+            delete first;
+            first = next;
+        }
+    }
+    static AvailableList& GetList() {
+        static AvailableList available;
+        return available;
+    }
+    ChainNode<T>* GetNode(const T& value) {
+        if (first == 0) return new ChainNode<T>(value);
+        ChainNode<T>* p = first;
+        p->data = value;
+        first = first->link;
+        p->link = 0;
+        return p;
+    }
+    // 把整段節點接到可用串列，之後可再次使用。
+    void GetBack(ChainNode<T>* start, ChainNode<T>* last) {
+        last->link = first;
+        first = start;
+    }
+};
 template<class T>
 class Chain {
 private:
@@ -74,17 +110,13 @@ public:
         b.last = p;
     }
     void Clear() {
-        ChainNode<T>* p = header->link;
-        while (p != header) {
-            ChainNode<T>* next = p->link;
-            delete p;
-            p = next;
-        }
+        if (header->link != header)
+            AvailableList<T>::GetList().GetBack(header->link, last);
         header->link = header;
         last = header;
     }
     void PushBack(const T& value) {
-        ChainNode<T>* p = new ChainNode<T>(value);
+        ChainNode<T>* p = AvailableList<T>::GetList().GetNode(value);
         p->link = header;
         last->link = p;
         last = p;
@@ -188,3 +220,4 @@ public:
         return out;
     }
 };
+
