@@ -383,18 +383,7 @@ int main() {
 
 主要輸出：
 
-```text
-Chain: 10 20
-A = 3 3 2 2 1 1 0
-B = 2 1 1 -1 0
-A + B = 2 3 2 3 1
-A - B = 3 3 2 1 1 2 0
-A * B = 4 3 3 -1 2 -1 1 -1 0
-複製 A = 3 3 2 2 1 1 0
-指定 B = 2 1 1 -1 0
-A(2) = 17
-B(2) = 1
-```
+<img width="918" height="431" alt="image" src="https://github.com/user-attachments/assets/b8880671-eb93-4404-9e2f-7041482c1b96" />
 
 
 
